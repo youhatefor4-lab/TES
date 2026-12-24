@@ -1,0 +1,30 @@
+# English Skill Lab
+
+A modern Android Compose app for English syntax and lexical knowledge practice.
+
+## Features
+
+- 50 syntactic knowledge questions
+- 50 lexical knowledge questions
+- Configurable 10, 25, 50, or 100-question tests
+- User name and English-level profile
+- Local test history and score tracking
+- Reference-material index
+- Modern Material 3 interface
+- Adaptive Android app icon
+
+## Requirements
+
+- Android Studio / Android SDK 35
+- JDK 17
+- Android device or emulator on Android 8.0 (API 26) or newer
+
+## Build
+
+Open this folder in Android Studio, allow Gradle sync, then run the `app` configuration.
+
+To generate a debug APK from the command line:
+
+```powershell
+.\gradlew assembleDebug
+```
