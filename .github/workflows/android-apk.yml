@@ -40,6 +40,11 @@ jobs:
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon
 
+      - name: Add APK to website downloads
+        run: |
+          mkdir -p site/downloads
+          cp app/build/outputs/apk/debug/app-debug.apk site/downloads/EnglishSkillLab.apk
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
@@ -47,3 +52,38 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Upload GitHub Pages source
+        uses: actions/upload-artifact@v4
+        with:
+          name: english-skill-lab-pages
+          path: site/
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy-pages:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    steps:
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Download website
+        uses: actions/download-artifact@v4
+        with:
+          name: english-skill-lab-pages
+          path: site
+
+      - name: Upload website for deployment
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy website
+        id: deployment
+        uses: actions/deploy-pages@v4

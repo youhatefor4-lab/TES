@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -42,7 +43,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             EnglishSkillLabTheme {
-                App(applicationContext)
+                App(applicationContext) { finish() }
             }
         }
     }
@@ -97,14 +98,14 @@ class AppStore(context: Context) {
 }
 
 @Composable
-fun App(context: Context) {
+fun App(context: Context, onExit: () -> Unit) {
     val store = remember { AppStore(context) }
     var profile by remember { mutableStateOf(store.profile()) }
     var records by remember { mutableStateOf(store.records()) }
     val navController = rememberNavController()
 
     NavHost(navController = navController, startDestination = "home") {
-        composable("home") { HomeScreen(profile, records, navController) }
+        composable("home") { HomeScreen(profile, records, navController, onExit) }
         composable("setup") { SetupScreen(navController) }
         composable("history") { HistoryScreen(records) { navController.popBackStack() } }
         composable("profile") { ProfileScreen(profile, { navController.popBackStack() }) {
@@ -130,32 +131,60 @@ fun App(context: Context) {
 }
 
 @Composable
-fun ScreenScaffold(title: String, onBack: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Background)
-            .statusBarsPadding()
-            .padding(horizontal = 20.dp)
+fun ScreenScaffold(
+    title: String,
+    onBack: (() -> Unit)? = null,
+    onExit: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
     ) {
-        Row(
-            modifier = Modifier.height(56.dp).fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (onBack != null) {
-                IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") }
-            }
-            Spacer(Modifier.width(if (onBack == null) 0.dp else 4.dp))
-            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        val horizontalPadding = when {
+            maxWidth < 360.dp -> 12.dp
+            maxWidth >= 840.dp -> 32.dp
+            else -> 20.dp
         }
-        content()
+        Column(
+            modifier = Modifier
+                .widthIn(max = 900.dp)
+                .fillMaxWidth()
+                .fillMaxHeight()
+                .background(Background)
+                .statusBarsPadding()
+                .padding(horizontal = horizontalPadding)
+        ) {
+            Row(
+                modifier = Modifier.height(56.dp).fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (onBack != null) {
+                    IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") }
+                }
+                Spacer(Modifier.width(if (onBack == null) 0.dp else 4.dp))
+                Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                if (onExit != null) {
+                    IconButton(onClick = onExit) {
+                        Icon(Icons.Default.Close, contentDescription = "Close app")
+                    }
+                }
+            }
+            content()
+        }
     }
 }
 
 @Composable
-fun HomeScreen(profile: UserProfile, records: List<TestRecord>, navController: androidx.navigation.NavController) {
+fun HomeScreen(
+    profile: UserProfile,
+    records: List<TestRecord>,
+    navController: androidx.navigation.NavController,
+    onExit: () -> Unit
+) {
+    var showExitConfirmation by remember { mutableStateOf(false) }
     val average = if (records.isEmpty()) 0 else records.map { it.percentage }.average().toInt()
-    ScreenScaffold("English Skill Lab") {
+    ScreenScaffold("English Skill Lab", onExit = { showExitConfirmation = true }) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -177,30 +206,66 @@ fun HomeScreen(profile: UserProfile, records: List<TestRecord>, navController: a
                     Spacer(Modifier.height(8.dp))
                     Text("Master English, one choice at a time.", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(18.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        StatChip("100", "Questions")
-                        StatChip("${profile.level}", "Level")
-                        StatChip("$average%", "Average")
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        if (maxWidth < 390.dp) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    StatChip("100", "Questions")
+                                    StatChip(profile.level, "Level")
+                                }
+                                StatChip("$average%", "Average")
+                            }
+                        } else {
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                StatChip("100", "Questions")
+                                StatChip(profile.level, "Level")
+                                StatChip("$average%", "Average")
+                            }
+                        }
                     }
                 }
             }
             item { Text("Choose an activity", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ActionCard("Start test", "100-item bank", Icons.Default.PlayArrow, Modifier.weight(1f)) { navController.navigate("setup") }
-                    ActionCard("History", "${records.size} attempts", Icons.Default.History, Modifier.weight(1f)) { navController.navigate("history") }
-                }
-            }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ActionCard("References", "Grammar & vocabulary", Icons.Default.MenuBook, Modifier.weight(1f)) { navController.navigate("references") }
-                    ActionCard("Profile", "Name & level", Icons.Default.Person, Modifier.weight(1f)) { navController.navigate("profile") }
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    if (maxWidth < 380.dp) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            ActionCard("Start test", "100-item bank", Icons.Default.PlayArrow, Modifier.fillMaxWidth()) { navController.navigate("setup") }
+                            ActionCard("History", "${records.size} attempts", Icons.Default.History, Modifier.fillMaxWidth()) { navController.navigate("history") }
+                            ActionCard("References", "Grammar & vocabulary", Icons.Default.MenuBook, Modifier.fillMaxWidth()) { navController.navigate("references") }
+                            ActionCard("Profile", "Name & level", Icons.Default.Person, Modifier.fillMaxWidth()) { navController.navigate("profile") }
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                ActionCard("Start test", "100-item bank", Icons.Default.PlayArrow, Modifier.weight(1f)) { navController.navigate("setup") }
+                                ActionCard("History", "${records.size} attempts", Icons.Default.History, Modifier.weight(1f)) { navController.navigate("history") }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                ActionCard("References", "Grammar & vocabulary", Icons.Default.MenuBook, Modifier.weight(1f)) { navController.navigate("references") }
+                                ActionCard("Profile", "Name & level", Icons.Default.Person, Modifier.weight(1f)) { navController.navigate("profile") }
+                            }
+                        }
+                    }
                 }
             }
             if (records.isNotEmpty()) {
                 item { Text("Latest attempt", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
                 item { RecordCard(records.first()) }
             }
+        }
+        if (showExitConfirmation) {
+            AlertDialog(
+                onDismissRequest = { showExitConfirmation = false },
+                title = { Text("Close English Skill Lab?") },
+                text = { Text("Your saved profile and test history will remain on this device.") },
+                confirmButton = {
+                    TextButton(onClick = onExit) { Text("Close app") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showExitConfirmation = false }) { Text("Stay") }
+                }
+            )
         }
     }
 }
@@ -471,13 +536,14 @@ fun ProfileScreen(profile: UserProfile, onBack: () -> Unit, onSave: (UserProfile
 
 @Composable
 fun ReferencesScreen(onBack: () -> Unit) {
+    val uriHandler = LocalUriHandler.current
     val sections = listOf(
-        "Syntactic Knowledge" to listOf("Sentence structure", "Tenses", "Subject-verb agreement", "Passive voice", "Reported speech", "Conditionals", "Relative clauses", "Modals", "Word order"),
-        "Lexical Knowledge" to listOf("Synonyms", "Antonyms", "Word families", "Collocations", "Phrasal verbs", "Idioms", "Derivatives", "Word formation", "Contextual meaning")
+        Triple("Syntactic Knowledge", listOf("Sentence structure", "Tenses", "Subject-verb agreement", "Passive voice", "Reported speech", "Conditionals", "Relative clauses", "Modals", "Word order"), "https://learnenglish.britishcouncil.org/grammar"),
+        Triple("Lexical Knowledge", listOf("Synonyms", "Antonyms", "Word families", "Collocations", "Phrasal verbs", "Idioms", "Derivatives", "Word formation", "Contextual meaning"), "https://learnenglish.britishcouncil.org/vocabulary")
     )
     ScreenScaffold("Reference material", onBack) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
-            sections.forEach { (title, topics) ->
+            sections.forEach { (title, topics, url) ->
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
                         Column(Modifier.padding(16.dp)) {
@@ -490,6 +556,28 @@ fun ReferencesScreen(onBack: () -> Unit) {
                                     Text(topic)
                                 }
                             }
+                            Spacer(Modifier.height(8.dp))
+                            TextButton(onClick = { uriHandler.openUri(url) }) {
+                                Icon(Icons.Default.OpenInNew, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Open British Council $title guide")
+                            }
+                        }
+                    }
+                }
+            }
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Cambridge Dictionary", fontWeight = FontWeight.Bold)
+                            Text("Look up words and examples.", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                        }
+                        TextButton(onClick = { uriHandler.openUri("https://dictionary.cambridge.org/") }) {
+                            Text("Open")
                         }
                     }
                 }

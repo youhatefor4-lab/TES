@@ -29,6 +29,12 @@ To generate a debug APK from the command line:
 .\gradlew assembleDebug
 ```
 
-The `Build Android APK` GitHub Actions workflow also builds a debug APK on pushes
+The `Build Android APK` GitHub Actions workflow builds a debug APK on pushes
 to `main` and can be started manually from the **Actions** tab. Download
 `EnglishSkillLab-debug-apk` from the completed workflow run's artifacts.
+
+The same workflow publishes the responsive browser practice site to GitHub Pages
+on pushes to `main` and manual runs. The site includes a short interactive quiz,
+learning references, locally saved progress, and an Android APK download.
+Enable GitHub Pages with **GitHub Actions** as its build and deployment source
+in the repository's **Settings → Pages** if Pages has not been enabled before.
