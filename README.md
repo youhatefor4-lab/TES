@@ -28,3 +28,7 @@ To generate a debug APK from the command line:
 ```powershell
 .\gradlew assembleDebug
 ```
+
+The `Build Android APK` GitHub Actions workflow also builds a debug APK on pushes
+to `main` and can be started manually from the **Actions** tab. Download
+`EnglishSkillLab-debug-apk` from the completed workflow run's artifacts.
